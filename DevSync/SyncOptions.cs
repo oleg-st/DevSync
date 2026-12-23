@@ -49,7 +49,7 @@ public class SyncOptions
         };
     }
 
-    public static SyncOptions CreateFromRealsyncDirectory(string path, ILogger logger) => 
+    public static SyncOptions CreateFromRealsyncDirectory(string path, ILogger logger) =>
         CreateFromRealsyncFile(Path.Combine(path, ".realsync"), logger);
 
     public static SyncOptions CreateFromRealsyncFile(string filename, ILogger logger)
@@ -59,6 +59,7 @@ public class SyncOptions
             throw new SyncException($"File is not exists {filename}");
         }
 
+        var realsyncDirectory = Path.GetFullPath(Path.GetDirectoryName(filename) ?? Environment.CurrentDirectory);
         var syncOptions = new SyncOptions();
 
         // local = D:/Work/Project
@@ -87,8 +88,7 @@ public class SyncOptions
             switch (key)
             {
                 case "local":
-                    // local path may be relative to directory of filename
-                    syncOptions.SourcePath = Path.GetFullPath(value, Path.GetFullPath(Path.GetDirectoryName(filename) ?? Environment.CurrentDirectory));
+                    ApplyLocal(syncOptions, value, realsyncDirectory);
                     break;
                 case "remote":
                     syncOptions.DestinationPath = value;
@@ -97,15 +97,7 @@ public class SyncOptions
                     syncOptions.UserName = value;
                     break;
                 case "host":
-                    if (Uri.TryCreate($"tcp://{value}", UriKind.Absolute, out var uri))
-                    {
-                        syncOptions.Host = uri.Host;
-                        syncOptions.Port = uri.Port < 0 ? DefaultPort : uri.Port;
-                    }
-                    else
-                    {
-                        syncOptions.Host = value;
-                    }
+                    ApplyHost(syncOptions, value);
                     break;
                 case "exclude":
                     syncOptions.ExcludeList.Add(value);
@@ -118,12 +110,60 @@ public class SyncOptions
             }
         }
 
+        ApplyEnvOverrides(syncOptions, DotEnv.LoadFromDirectory(realsyncDirectory), realsyncDirectory);
+
         if (!syncOptions.IsFilled)
         {
-            throw new SyncException("Not enough options from realsync file");
+            throw new SyncException("Not enough options from realsync file or .env (DEVSYNC_LOCAL, DEVSYNC_HOST, DEVSYNC_USER, DEVSYNC_REMOTE)");
         }
 
         return syncOptions;
+    }
+
+    private static void ApplyEnvOverrides(SyncOptions syncOptions, IReadOnlyDictionary<string, string> envValues, string realsyncDirectory)
+    {
+        var local = DotEnv.GetValue(DotEnv.LocalVariable, envValues);
+        if (local != null)
+        {
+            ApplyLocal(syncOptions, local, realsyncDirectory);
+        }
+
+        var remote = DotEnv.GetValue(DotEnv.RemoteVariable, envValues);
+        if (remote != null)
+        {
+            syncOptions.DestinationPath = remote;
+        }
+
+        var user = DotEnv.GetValue(DotEnv.UserVariable, envValues);
+        if (user != null)
+        {
+            syncOptions.UserName = user;
+        }
+
+        var host = DotEnv.GetValue(DotEnv.HostVariable, envValues);
+        if (host != null)
+        {
+            ApplyHost(syncOptions, host);
+        }
+    }
+
+    private static void ApplyLocal(SyncOptions syncOptions, string value, string realsyncDirectory)
+    {
+        // local path may be relative to directory of filename
+        syncOptions.SourcePath = Path.GetFullPath(value, realsyncDirectory);
+    }
+
+    private static void ApplyHost(SyncOptions syncOptions, string value)
+    {
+        if (Uri.TryCreate($"tcp://{value}", UriKind.Absolute, out var uri))
+        {
+            syncOptions.Host = uri.Host;
+            syncOptions.Port = uri.Port < 0 ? DefaultPort : uri.Port;
+        }
+        else
+        {
+            syncOptions.Host = value;
+        }
     }
 
     [MemberNotNullWhen(true, nameof(SourcePath))]
