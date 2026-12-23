@@ -36,7 +36,7 @@ class Program
         [Option("authorize-key", Default = false, HelpText = "Use password authentication, generate RSA-2048 key pair (if necessary) and setup public key authentication")]
         public bool AuthorizeKey { get; set; }
 
-        [Option("realsync", Default = null, HelpText = "Realsync source directory (with .realsync file)")]
+        [Option("realsync", Default = null, HelpText = "Realsync source directory (with .realsync file, optional .env)")]
         public string? RealsyncPath { get; set; }
 
         [Option("key", Default = null, HelpText = "Path to the identity (private key) for public key authentication. The default is ~/.ssh/id_dsa")]

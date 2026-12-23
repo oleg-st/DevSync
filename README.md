@@ -32,6 +32,17 @@ Synchronize source directory to destination directory with exclude file:
 Synchronize using .realsync config file:  
 `dotnet DevSync.dll --realsync <source>`  
 
+Connection settings (`local`, `host`, `user`, `remote`) can be taken from `.realsync` or from a `.env` file in the same directory. Values from `.env` override `.realsync`. The `exclude` list is still read from `.realsync`.
+
+`.env` variables:
+
+```
+DEVSYNC_LOCAL=/home/user/project
+DEVSYNC_HOST=storage.example
+DEVSYNC_USER=alice
+DEVSYNC_REMOTE=/var/www/project
+```
+
 Examples:
 
 `dotnet DevSync.dll  --realsync /home/user/project`  
